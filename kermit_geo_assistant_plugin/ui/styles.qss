@@ -161,3 +161,18 @@
 #Kermit_GeoAssistant_Dock QToolButton#cancelStreamButton:pressed {
     background-color: rgba(53, 53, 54, 0.3);
 }
+/* --------------------------Upload progress----------------------------- */
+#Kermit_GeoAssistant_Dock QProgressBar#uploadBar {
+    background-color: #e4e3e7;
+    border: none;
+    border-radius: 8px;
+    color: #1a1a1a;
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    text-align: center;
+}
+
+#Kermit_GeoAssistant_Dock QProgressBar#uploadBar::chunk {
+    background-color: #d9c4d3;
+    border-radius: 8px;
+}
