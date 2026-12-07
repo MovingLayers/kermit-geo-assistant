@@ -1,6 +1,6 @@
 # Kermit GeoAssistant
 
-An AI-powered assistant for QGIS. Type what you want to do in plain language, and GeoAI Assistant carries it out for you.
+An AI-powered assistant for QGIS. Type what you want to do in plain language, and Kermit GeoAssistant carries it out for you.
 
 The [QGISMCP plugin](https://github.com/jjsantos01/qgis_mcp?tab=readme-ov-file#installation) by TuNombre served as the main foundation for this project.
 
@@ -198,7 +198,9 @@ Leave LM Studio open with the server running whenever you use Kermit GeoAssistan
 
 ## How to Use
 
-Click the **Kermit GeoAssistant** button in the toolbar. A panel opens on the right side of QGIS with two tabs: **Kermit** and **Local LLMs**.
+Click the **Kermit GeoAssistant** button in the toolbar. A panel opens on the right side of QGIS. The **Kermit** tab connects to the Moving Layers cloud service. The **Local LLMs** tab is hidden; set `SHOW_LOCAL_LLMS = True` in `ui/dock_widget.py` to show it.
+
+The texts of the panel are German. Every text also exists in English (`texts.py`); the setting `kermit_geo_assistant/language` (`de` or `en`) selects the language.
 
 **Kermit (cloud)**
 
@@ -206,9 +208,9 @@ Requires an API key from Moving Layers GmbH — contact [office@movinglayers.eu]
 
 1. Open the **Kermit** tab.
 2. Enter the **URL** and your **API Key**.
-3. Click **Connect**. The status label will show *Connected to Kermit*.
+3. Click **Verbinden** (*Connect*). The status label shows *Mit Kermit verbunden* (*Connected to Kermit*).
 4. Type your requests in the chat box and press **Enter**.
-5. Click **Disconnect** when done.
+5. Click **Trennen** (*Disconnect*) when done.
 
 **Local LLMs**
 

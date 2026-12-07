@@ -6,12 +6,11 @@ import time
 from qgis.PyQt.QtCore import QTimer
 from qgis.PyQt.QtGui import QIcon
 
-# Shown when the server or the network closed the connection and the user did not ask for it.
-# A new connection is a new session: attached files and a run in progress are gone.
-CONNECTION_LOST_TEXT = "Verbindung zum Server verloren. Bitte neu verbinden."
-RECONNECTING_TEXT = "Verbindung verloren. Verbindung wird wiederhergestellt …"
-RECONNECTED_TEXT = "Verbindung wiederhergestellt. Die bisherige Unterhaltung ist beendet. Bitte schreiben Sie Ihre Anfrage erneut."
-RECONNECT_FAILED_TEXT = "Verbindung zum Server verloren. Die Wiederherstellung ist fehlgeschlagen. Bitte neu verbinden."
+from ..texts import text as text_
+
+# Texts for a connection the server or the network closed without the user asking for it (see texts.py:
+# connection_lost, reconnecting, reconnected, reconnect_failed). A new connection is a new session:
+# attached files and a run in progress are gone.
 
 # A lost connection is restored in a few attempts, and only when it had held for a while: a server that
 # closes every new connection at once must not make the plugin loop. The pauses before the attempts grow
@@ -64,27 +63,28 @@ class ConnWidgetWs(QWidget):
 
         # URL input field
         self.url_input = QLineEdit(self.controller.saved_url)
-        self.url_input.setPlaceholderText("Enter url (e.g., http://localhost:8000)")
+        self.url_input.setPlaceholderText(text_("url_placeholder"))
 
         # API key input field with show/hide functionality
         self.api_key_input = QLineEdit(self.controller.saved_api_key)
-        self.api_key_input.setPlaceholderText("Enter API key for authentication")
+        self.api_key_input.setPlaceholderText(text_("api_key_placeholder"))
         self.api_key_input.setEchoMode(QLineEdit.Password)
         self.api_key_hide_action = self.api_key_input.addAction(QIcon(self.HIDE_ICON), QLineEdit.TrailingPosition)
         self.api_key_hide_action.setCheckable(True)
         self.api_key_hide_action.toggled.connect(self.set_api_key_visibility)
 
         # Connect/Disconnect button
-        self.start_button = QPushButton("Connect")
+        self.button_disconnects = False   # the button closes the connection (it is up or being restored)
+        self.start_button = QPushButton(text_("connect"))
         self.start_button.clicked.connect(self.toggle_connection)
 
         # Status label to show connection status
-        self.status_label = QLabel("Status: Disconnected")
+        self.status_label = QLabel(text_("status_disconnected"))
 
         # Layout for Iinput fields
         form_layout = QFormLayout()
         form_layout.addRow("URL:", self.url_input)
-        form_layout.addRow("API Key:", self.api_key_input)
+        form_layout.addRow(text_("api_key_label"), self.api_key_input)
 
         # Add all widgets to the main layout
         layout.addLayout(form_layout)
@@ -96,9 +96,14 @@ class ConnWidgetWs(QWidget):
         self.api_key_input.setEchoMode(QLineEdit.Normal if visible else QLineEdit.Password)
         self.api_key_hide_action.setIcon(QIcon(self.SHOW_ICON if visible else self.HIDE_ICON))
 
+    def _set_button(self, disconnects):
+        """The button either connects or closes the connection; its text follows."""
+        self.button_disconnects = disconnects
+        self.start_button.setText(text_("disconnect" if disconnects else "connect"))
+
     def toggle_connection(self):
         """Connect or disconnect based on the current state of the connection."""
-        if self.start_button.text() == "Disconnect":
+        if self.button_disconnects:
             self._user_close()
         else:
             # Store credentials so _on_session_created can connect MCP once the
@@ -124,8 +129,8 @@ class ConnWidgetWs(QWidget):
         self._close_both()
         if was_reconnecting:
             # The QGIS connection was not up yet, so it sent no disconnect signal to reset the widget
-            self.status_label.setText("Status: Disconnected")
-            self.start_button.setText("Connect")
+            self.status_label.setText(text_("status_disconnected"))
+            self._set_button(False)
             self.set_fields_enabled(True)
 
     def _close_both(self):
@@ -164,7 +169,7 @@ class ConnWidgetWs(QWidget):
         if retry:
             self._start_reconnect()
         else:
-            self._fail(text or CONNECTION_LOST_TEXT)
+            self._fail(text or text_("connection_lost"))
 
     def _start_reconnect(self):
         """Connect again with the credentials of the last connection, in up to four attempts."""
@@ -178,8 +183,8 @@ class ConnWidgetWs(QWidget):
         self._tries += 1
         self._attempt += 1
         attempt = self._attempt
-        self.status_label.setText(f"Status: {RECONNECTING_TEXT} (Versuch {self._tries} von {len(RECONNECT_DELAYS_MS)})")
-        self.start_button.setText("Disconnect")
+        self.status_label.setText(text_("status_reconnecting", text=text_("reconnecting"), tries=self._tries, total=len(RECONNECT_DELAYS_MS)))
+        self._set_button(True)
         self.set_fields_enabled(False)
         QTimer.singleShot(delay, lambda: self._try_connect(attempt))
 
@@ -206,7 +211,7 @@ class ConnWidgetWs(QWidget):
             self._next_attempt()
             return
         self._reconnecting = False
-        self._show_error(RECONNECT_FAILED_TEXT if reconnecting else text)
+        self._show_error(text_("reconnect_failed") if reconnecting else text)
 
     def _on_mcp_error(self, msg):
         """The QGIS connection failed: the chat connection is of no use without it, close it too."""
@@ -220,19 +225,19 @@ class ConnWidgetWs(QWidget):
     def _on_connected(self):
         """Called when successfully connected to the Kermit."""
         self._connected_at = time.monotonic()
-        self.status_label.setText("Status: Connected to Kermit")
-        self.start_button.setText("Disconnect")
+        self.status_label.setText(text_("status_connected"))
+        self._set_button(True)
         self.set_fields_enabled(False)
         if self._reconnecting:
             # The lost connection is restored; the chat says that the session is a new one
             self._reconnecting = False
             self._attempt += 1
-            self.chat_controller.notice.emit(RECONNECTED_TEXT)
+            self.chat_controller.notice.emit(text_("reconnected"))
 
     def _on_disconnected(self):
         """Called when disconnected from the Kermit."""
-        self.status_label.setText("Status: Disconnected")
-        self.start_button.setText("Connect")
+        self.status_label.setText(text_("status_disconnected"))
+        self._set_button(False)
         self.set_fields_enabled(True)
         if not self._closing and self.chat_controller.transport is not None:
             # The QGIS connection closed while the chat connection is still open
@@ -247,8 +252,8 @@ class ConnWidgetWs(QWidget):
 
     def _show_error(self, msg):
         """Show an error in the status line and offer Connect again."""
-        self.status_label.setText(f"Status: Error — {msg}")
-        self.start_button.setText("Connect")
+        self.status_label.setText(text_("status_error", message=msg))
+        self._set_button(False)
         self.set_fields_enabled(True)
 
     def set_fields_enabled(self, enabled: bool):

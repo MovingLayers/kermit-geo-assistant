@@ -1,47 +1,47 @@
 /* --------------------------General style-------------------------- */
-#GeoAI_Assistant_Dock QWidget {
+#Kermit_GeoAssistant_Dock QWidget {
     background-color: white;
 }
 
-#GeoAI_Assistant_Dock QLabel {
+#Kermit_GeoAssistant_Dock QLabel {
     font-family: Arial, sans-serif;
     font-size: 13px;
 }
 
-#GeoAI_Assistant_Dock QTabWidget::pane {
+#Kermit_GeoAssistant_Dock QTabWidget::pane {
     border: none;
 }
 /* --------------------------Connection settings----------------------------- */
 /* Connection settings collapse box */
-#GeoAI_Assistant_Dock QgsCollapsibleGroupBox {
+#Kermit_GeoAssistant_Dock QgsCollapsibleGroupBox {
     border: none;
     margin-top: 10px;
 }
 
 /* Connection tabs */
-#GeoAI_Assistant_Dock QTabBar::tab {
+#Kermit_GeoAssistant_Dock QTabBar::tab {
     background: transparent;
     padding: 8px 18px;
     margin-right: 6px;
     color: #555555;
 }
 
-#GeoAI_Assistant_Dock QTabBar::tab:hover {
+#Kermit_GeoAssistant_Dock QTabBar::tab:hover {
     background: #e4e3e7;
     border-radius: 4px;
 }
 
-#GeoAI_Assistant_Dock QTabBar::tab:selected {
+#Kermit_GeoAssistant_Dock QTabBar::tab:selected {
     color: #1a1a1a;
     border-bottom: 3px solid #511A3F;
 }
 
 /* Connection port */
-#GeoAI_Assistant_Dock ConnWidgetTcp QSpinBox {
+#Kermit_GeoAssistant_Dock ConnWidgetTcp QSpinBox {
     min-width: 60px;
 }
 
-#GeoAI_Assistant_Dock QPushButton {
+#Kermit_GeoAssistant_Dock QPushButton {
     background-color: #e4e3e7;
     color: black;
     border-radius: 10px;
@@ -49,26 +49,26 @@
     font-weight: bold;
 }
 
-#GeoAI_Assistant_Dock QPushButton:hover {
+#Kermit_GeoAssistant_Dock QPushButton:hover {
     background-color: #511A3F;
     color: white;
 }
 
 /* --------------------------Chat area-------------------------- */
 /* Scroll area */
-#GeoAI_Assistant_Dock QScrollArea {
+#Kermit_GeoAssistant_Dock QScrollArea {
     border: none; 
 }
 
 /* User message */
-#GeoAI_Assistant_Dock QLabel#chatMsgUser {
+#Kermit_GeoAssistant_Dock QLabel#chatMsgUser {
     border: 1px solid #f4f3f3;
     border-radius: 10px;
     background-color: #f4f3f3;
 }
 
 /* Assistant message */
-#GeoAI_Assistant_Dock QTextBrowser{
+#Kermit_GeoAssistant_Dock QTextBrowser{
     font-family: Arial, sans-serif;
     font-size: 13px;
     background-color: transparent; 
@@ -76,23 +76,23 @@
     margin: 8px 0;
 }
 
-#GeoAI_Assistant_Dock QToolButton#clearChatButton {
+#Kermit_GeoAssistant_Dock QToolButton#clearChatButton {
     margin-right: 5px;
 }
 
 /* Input box: attached files, prompt field, buttons */
-#GeoAI_Assistant_Dock QFrame#inputBox {
+#Kermit_GeoAssistant_Dock QFrame#inputBox {
     border: 1px solid #f4f3f3;
     border-radius: 10px;
     background-color: #f4f3f3;
     margin: 5px;
 }
 
-#GeoAI_Assistant_Dock QWidget#attachmentsContainer {
+#Kermit_GeoAssistant_Dock QWidget#attachmentsContainer {
     background-color: transparent;
 }
 
-#GeoAI_Assistant_Dock QTextEdit#promptInput {
+#Kermit_GeoAssistant_Dock QTextEdit#promptInput {
     border: none;
     background-color: transparent;
     padding: 2px;
@@ -101,35 +101,35 @@
 }
 
 /* Attached file */
-#GeoAI_Assistant_Dock QFrame#attachmentChip {
+#Kermit_GeoAssistant_Dock QFrame#attachmentChip {
     background-color: #e4e3e7;
     border: none;
     border-radius: 8px;
 }
 
-#GeoAI_Assistant_Dock QFrame#attachmentChip[failed="true"] {
+#Kermit_GeoAssistant_Dock QFrame#attachmentChip[failed="true"] {
     background-color: #f6d5d0;
 }
 
-#GeoAI_Assistant_Dock QFrame#attachmentChip QLabel,
-#GeoAI_Assistant_Dock QToolButton#removeAttachment {
+#Kermit_GeoAssistant_Dock QFrame#attachmentChip QLabel,
+#Kermit_GeoAssistant_Dock QToolButton#removeAttachment {
     background-color: transparent;
     border: none;
     font-size: 12px;
 }
 
-#GeoAI_Assistant_Dock QToolButton#removeAttachment {
+#Kermit_GeoAssistant_Dock QToolButton#removeAttachment {
     border-radius: 8px;
     padding: 0 4px;
     color: #555555;
 }
 
-#GeoAI_Assistant_Dock QToolButton#removeAttachment:hover {
+#Kermit_GeoAssistant_Dock QToolButton#removeAttachment:hover {
     background-color: rgba(53, 53, 54, 0.15);
 }
 
 /* Attach button */
-#GeoAI_Assistant_Dock QToolButton#attachButton {
+#Kermit_GeoAssistant_Dock QToolButton#attachButton {
     background-color: transparent;
     border: none;
     border-radius: 12px;
@@ -138,26 +138,26 @@
     color: #555555;
 }
 
-#GeoAI_Assistant_Dock QToolButton#attachButton:hover {
+#Kermit_GeoAssistant_Dock QToolButton#attachButton:hover {
     background-color: #e4e3e7;
 }
 
-#GeoAI_Assistant_Dock QToolButton#attachButton:disabled {
+#Kermit_GeoAssistant_Dock QToolButton#attachButton:disabled {
     color: #b5b4b8;
 }
 
 /* Cancel button */
-#GeoAI_Assistant_Dock QToolButton#cancelStreamButton {
+#Kermit_GeoAssistant_Dock QToolButton#cancelStreamButton {
     background-color: transparent;
     border: none;
     border-radius: 4px;
     padding: 2px;
 }
 
-#GeoAI_Assistant_Dock QToolButton#cancelStreamButton:hover {
+#Kermit_GeoAssistant_Dock QToolButton#cancelStreamButton:hover {
     background-color: rgba(132, 92, 148, 0.15);
 }
 
-#GeoAI_Assistant_Dock QToolButton#cancelStreamButton:pressed {
+#Kermit_GeoAssistant_Dock QToolButton#cancelStreamButton:pressed {
     background-color: rgba(53, 53, 54, 0.3);
 }

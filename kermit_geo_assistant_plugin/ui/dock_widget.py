@@ -11,6 +11,10 @@ from ..controllers.chat_controller import ChatController
 from .conn_widget_tcp import ConnWidgetTcp
 from .conn_widget_ws import ConnWidgetWs
 from .chat_widget import ChatWidget
+from ..texts import text
+
+# The tab for a local LLM is not part of the delivered plugin. Set to True to show it again.
+SHOW_LOCAL_LLMS = False
 
 
 class AdaptiveTabWidget(QTabWidget):
@@ -34,14 +38,14 @@ class AdaptiveTabWidget(QTabWidget):
 
 
 class DockWidget(QDockWidget):
-    """Main dock widget for the GeoAI Assistant plugin, containing tabs for different connection types and their respective chat interfaces."""
+    """Main dock widget for the Kermit GeoAssistant plugin, containing tabs for different connection types and their respective chat interfaces."""
     closed = pyqtSignal()
 
     def __init__(self, iface, parent=None):
         """Initialize the dock widget."""
-        super().__init__("GeoAI Assistant", parent)
+        super().__init__("Kermit GeoAssistant", parent)
         self.iface = iface
-        self.setObjectName("GeoAI_Assistant_Dock")
+        self.setObjectName("Kermit_GeoAssistant_Dock")
         self.tab_widgets = [] 
 
         self.setup_ui()
@@ -55,7 +59,7 @@ class DockWidget(QDockWidget):
         self.setWidget(main_widget)
 
         # Collapsible group wrapping tabs + connection settings
-        connection_group = QgsCollapsibleGroupBox("Connection Settings")
+        connection_group = QgsCollapsibleGroupBox(text("connection_settings"))
         connection_group.setCollapsed(False)
         self.connection_group = connection_group
 
@@ -69,9 +73,11 @@ class DockWidget(QDockWidget):
         self.chat_stack = QStackedWidget()
         self.chat_stack.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
-        # Create two tabs for each mode
+        # One tab per mode; with a single tab the tab bar is hidden
         self._add_tab(title="Kermit")
-        self._add_tab(title="Local LLMs")
+        if SHOW_LOCAL_LLMS:
+            self._add_tab(title="Local LLMs")
+        self.tabs.tabBar().setVisible(self.tabs.count() > 1)
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self.tab_index = 0
 

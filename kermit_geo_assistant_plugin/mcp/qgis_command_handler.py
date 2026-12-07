@@ -51,19 +51,19 @@ class QgisCommandHandler(QObject):
             handler = handlers.get(cmd_type)
             if handler:
                 try:
-                    QgsMessageLog.logMessage(f"Executing handler for {cmd_type}", "GeoAI Assistant")
+                    QgsMessageLog.logMessage(f"Executing handler for {cmd_type}", "Kermit GeoAssistant")
                     result = handler(**params)
-                    QgsMessageLog.logMessage(f"Handler execution complete", "GeoAI Assistant")
+                    QgsMessageLog.logMessage(f"Handler execution complete", "Kermit GeoAssistant")
                     return {"status": "success", "result": result}
                 except Exception as e:
-                    QgsMessageLog.logMessage(f"Error in handler: {str(e)}", "GeoAI Assistant", Qgis.Critical)
+                    QgsMessageLog.logMessage(f"Error in handler: {str(e)}", "Kermit GeoAssistant", Qgis.Critical)
                     traceback.print_exc()
                     return {"status": "error", "message": str(e)}
             else:
                 return {"status": "error", "message": f"Unknown command type: {cmd_type}"}
                 
         except Exception as e:
-            QgsMessageLog.logMessage(f"Error executing command: {str(e)}", "GeoAI Assistant", Qgis.Critical)
+            QgsMessageLog.logMessage(f"Error executing command: {str(e)}", "Kermit GeoAssistant", Qgis.Critical)
             traceback.print_exc()
             return {"status": "error", "message": str(e)}
     
@@ -202,7 +202,7 @@ class QgisCommandHandler(QObject):
                     
                     QgsMessageLog.logMessage(
                         f"ZIP detected: Using {shp_file} from {os.path.basename(original_path)}", 
-                        "GeoAI Assistant"
+                        "Kermit GeoAssistant"
                     )
                     
             except zipfile.BadZipFile:

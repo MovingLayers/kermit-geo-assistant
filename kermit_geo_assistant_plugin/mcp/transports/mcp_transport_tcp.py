@@ -38,11 +38,11 @@ class McpTransportTcp(QObject):
             self.timer.timeout.connect(self.process_server)
             self.timer.start(100)  # 100ms interval
             
-            QgsMessageLog.logMessage(f"Connection opened on {self.host}:{self.port}", "GeoAI Assistant")
+            QgsMessageLog.logMessage(f"Connection opened on {self.host}:{self.port}", "Kermit GeoAssistant")
             self.connected.emit(self.port)
             return True
         except Exception as e:
-            QgsMessageLog.logMessage(f"Failed to open connection: {str(e)}", "GeoAI Assistant", Qgis.Critical)
+            QgsMessageLog.logMessage(f"Failed to open connection: {str(e)}", "Kermit GeoAssistant", Qgis.Critical)
             self.disconnect()
             return False
             
@@ -61,7 +61,7 @@ class McpTransportTcp(QObject):
             
         self.socket = None
         self.client = None
-        QgsMessageLog.logMessage("Connection closed", "GeoAI Assistant")
+        QgsMessageLog.logMessage("Connection closed", "Kermit GeoAssistant")
         self.disconnected.emit()
         
     def process_server(self):
@@ -80,18 +80,18 @@ class McpTransportTcp(QObject):
         try:
             self.client, address = self.socket.accept() # type: ignore
             self.client.setblocking(False)
-            QgsMessageLog.logMessage(f"Connected to client: {address}", "GeoAI Assistant")
+            QgsMessageLog.logMessage(f"Connected to client: {address}", "Kermit GeoAssistant")
         except BlockingIOError:
             pass
         except Exception as e:
-            QgsMessageLog.logMessage(f"Error accepting connection: {str(e)}", "GeoAI Assistant", Qgis.Warning)
+            QgsMessageLog.logMessage(f"Error accepting connection: {str(e)}", "Kermit GeoAssistant", Qgis.Warning)
     
     def process_client_data(self):
         """Process data from connected client"""
         try:
             data = self.client.recv(8192) # type: ignore
             if not data:
-                QgsMessageLog.logMessage("Client disconnected", "GeoAI Assistant")
+                QgsMessageLog.logMessage("Client disconnected", "Kermit GeoAssistant")
                 self.cleanup_client()
                 return
                 
@@ -108,7 +108,7 @@ class McpTransportTcp(QObject):
         except BlockingIOError:
             pass
         except Exception as e:
-            QgsMessageLog.logMessage(f"Error processing client data: {str(e)}", "GeoAI Assistant", Qgis.Warning)
+            QgsMessageLog.logMessage(f"Error processing client data: {str(e)}", "Kermit GeoAssistant", Qgis.Warning)
             self.cleanup_client()
 
     def cleanup_client(self):
