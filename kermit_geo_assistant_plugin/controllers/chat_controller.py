@@ -1,4 +1,4 @@
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from qgis.PyQt.QtCore import QObject, pyqtSignal, QSettings
 
@@ -104,6 +104,14 @@ class ChatController(QObject):
             self.transport = ChatTransportHttp(url, api_key, model, mcp_tools, parent=self)
         self.wire_transport()
         self.connected.emit()
+
+    def server_base(self) -> str:
+        """http(s) address of the server (scheme, host, port) taken from the connection URL; no path, query or fragment, so no api_key. Empty when not connected."""
+        parts = urlsplit(self.base_url)
+        scheme = {"ws": "http", "wss": "https", "http": "http", "https": "https"}.get(parts.scheme.lower())
+        if not self.base_url or not scheme or not parts.netloc:
+            return ""
+        return f"{scheme}://{parts.netloc.rsplit('@', 1)[-1]}"
 
     def wire_transport(self):
         """Connect transport signals to controller signals."""
