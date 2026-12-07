@@ -3,9 +3,9 @@ import re
 
 from qgis.core import *
 from qgis.gui import *
-from qgis.PyQt.QtCore import Qt, QEvent, QPointF, QRect, QSize, QTimer
+from qgis.PyQt.QtCore import Qt, QEvent, QPointF, QRect, QSize, QTimer, QUrl
 from qgis.PyQt.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QWidget, QScrollArea, QSizePolicy, QTextEdit, QTextBrowser, QToolButton, QFileDialog, QFrame, QProgressBar
-from qgis.PyQt.QtGui import QIcon, QPixmap, QPainter, QPen, QColor, QFont
+from qgis.PyQt.QtGui import QIcon, QPixmap, QPainter, QPen, QColor, QFont, QDesktopServices
 
 from ..texts import text as tr
 from .flow_layout import FlowLayout
@@ -17,6 +17,7 @@ from qgis.PyQt.QtWidgets import QApplication
 
 HEADER_COLOR = "#eef0f4"
 LINE_COLOR = "#dcdee4"
+LINK_COLOR = "#511A3F"   # the plum of the Connect button on hover
 CELL_PADDING = 5
 MIN_COLUMN_CHARS = 6    # a table column claims at least the room of this many characters
 MAX_COLUMN_CHARS = 30   # a long cell text claims at most the room of this many characters
@@ -117,6 +118,26 @@ def column_widths(browser, table):
     extra = available - total_floor
     total_want = sum(wants)
     return [floor + extra * want / total_want for floor, want in zip(floors, wants)], True
+
+
+def color_links(browser):
+    """Give every link of the document the link colour (the Markdown import sets its own blue)."""
+    document = browser.document()
+    brush = QBrush(QColor(LINK_COLOR))
+    block = document.begin()
+    while block.isValid():
+        iterator = block.begin()
+        while not iterator.atEnd():
+            fragment = iterator.fragment()
+            if fragment.isValid() and fragment.charFormat().isAnchor():
+                cursor = QTextCursor(document)
+                cursor.setPosition(fragment.position())
+                cursor.setPosition(fragment.position() + fragment.length(), QTextCursor.KeepAnchor)
+                link_format = fragment.charFormat()
+                link_format.setForeground(brush)
+                cursor.setCharFormat(link_format)
+            iterator += 1
+        block = block.next()
 
 
 def style_tables(browser):
@@ -593,7 +614,8 @@ class ChatWidget(QWidget):
         """Prepare the UI for a new assistant response stream."""
         self.assistant_text = ""
         self.assistant_msg = AutoHeightBrowser()
-        self.assistant_msg.setOpenExternalLinks(False)
+        self.assistant_msg.setOpenLinks(False)   # the widget decides which links open
+        self.assistant_msg.anchorClicked.connect(self.on_link_clicked)
         self.assistant_msg.setReadOnly(True)
         self.assistant_msg.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
         self.assistant_msg.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -609,6 +631,13 @@ class ChatWidget(QWidget):
         self.cancel_button.setVisible(True)
         self.update_clear_button_visibility()
 
+    def on_link_clicked(self, url):
+        """Open a download link of the server in the browser; every other link does nothing."""
+        path = url.toString()
+        base = self.controller.server_base()
+        if base and path.startswith("/downloads/"):
+            QDesktopServices.openUrl(QUrl(base + path))
+
     def append_assistant_stream(self, text):
         """Append streaming text from the assistant to the current message bubble."""
         if not self.assistant_msg:
@@ -617,6 +646,7 @@ class ChatWidget(QWidget):
         # A single newline is a space in Markdown; keep it as a line break (blank lines stay paragraph breaks)
         self.assistant_msg.setMarkdown(re.sub(r"(?<!\n)\n(?!\n)", "  \n", self.assistant_text))
         style_tables(self.assistant_msg)
+        color_links(self.assistant_msg)
         self.assistant_msg.fit_height()
         self.scroll_to_bottom()
 
