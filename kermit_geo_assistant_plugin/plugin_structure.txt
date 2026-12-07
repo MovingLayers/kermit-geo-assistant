@@ -3,6 +3,7 @@ kermit_geo_assistant_plugin/
 ├── metadata.txt                       # QGIS plugin metadata (name, version, author)
 ├── plugin.py                          # Plugin entry point — registers the dock widget with QGIS
 ├── __init__.py                        # Python package init
+├── texts.py                           # All texts the user sees, in German and English; the language is a setting (default German)
 │
 ├── controllers/                       # Owns lifecycle, settings persistence, and wiring between transport and qgis command handler
 │   ├── mcp_controller_ws.py           # WS MCP connection: saves Kermit credentials, creates WS transport + QGIS Command Handler, emits connected/disconnected/error

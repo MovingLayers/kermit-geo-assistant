@@ -4,18 +4,23 @@ import re
 from qgis.core import *
 from qgis.gui import *
 from qgis.PyQt.QtCore import Qt, QEvent, QPointF, QRect, QSize, QTimer
-from qgis.PyQt.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QWidget, QScrollArea, QSizePolicy, QTextEdit, QTextBrowser, QToolButton, QFileDialog, QFrame
+from qgis.PyQt.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QWidget, QScrollArea, QSizePolicy, QTextEdit, QTextBrowser, QToolButton, QFileDialog, QFrame, QProgressBar
 from qgis.PyQt.QtGui import QIcon, QPixmap, QPainter, QPen, QColor, QFont
 
+from ..texts import text as tr
 from .flow_layout import FlowLayout
 
 QWIDGETSIZE_MAX = 16777215   # Qt's value for "no maximum size"
-from qgis.PyQt.QtGui import QTextTable, QTextFrameFormat, QBrush
+from qgis.PyQt.QtGui import QTextTable, QTextFrameFormat, QBrush, QTextCursor, QTextLength
 from qgis.PyQt.QtWidgets import QApplication
 
 
 HEADER_COLOR = "#eef0f4"
 LINE_COLOR = "#dcdee4"
+CELL_PADDING = 5
+MIN_COLUMN_CHARS = 6    # a table column claims at least the room of this many characters
+MAX_COLUMN_CHARS = 30   # a long cell text claims at most the room of this many characters
+MAX_WORD_CHARS = 14     # a longer word (a file name) may break; a shorter one never does
 
 
 class AutoHeightBrowser(QTextBrowser):
@@ -30,11 +35,14 @@ class AutoHeightBrowser(QTextBrowser):
             return
         self.document().setTextWidth(width)
         height = int(self.document().size().height()) + self.PADDING
+        if self.document().idealWidth() > width + 1:
+            height += self.horizontalScrollBar().sizeHint().height()   # a table wider than the bubble scrolls sideways
         if self.height() != height:
             self.setFixedHeight(height)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        style_tables(self)   # the column widths follow the width of the bubble
         self.fit_height()
 
 
@@ -79,6 +87,38 @@ class UserBubble(QLabel):
         self.setFixedHeight(self.heightForWidth(width))
 
 
+def column_widths(browser, table):
+    """The widths of the columns of a rendered table in pixels, and whether they fill the bubble.
+
+    Every column gets room for its longest word, so a word is not broken into single letters; only a very long
+    word such as a file name may break. When the columns fit, the rest of the width goes to them by the length
+    of their text. When they do not fit, the table keeps these widths and is wider than the bubble.
+    """
+    metrics = browser.fontMetrics()
+    available = max(browser.viewport().width(), 1)
+    padding = 2 * CELL_PADDING + 4
+    word_limit = metrics.averageCharWidth() * MAX_WORD_CHARS
+    floors, wants = [], []
+    for column in range(table.columns()):
+        longest_word, longest_cell = 0, 0
+        for row in range(table.rows()):
+            cell = table.cellAt(row, column)
+            cursor = cell.firstCursorPosition()
+            cursor.setPosition(cell.lastCursorPosition().position(), QTextCursor.KeepAnchor)
+            cell_text = cursor.selectedText().replace("\u2029", " ")
+            longest_cell = max(longest_cell, len(cell_text))
+            for word in cell_text.split():
+                longest_word = max(longest_word, min(metrics.horizontalAdvance(word), word_limit))
+        floors.append(longest_word * 1.1 + padding)   # the header is bold
+        wants.append(max(min(longest_cell, MAX_COLUMN_CHARS), MIN_COLUMN_CHARS))
+    total_floor = sum(floors)
+    if total_floor >= available:
+        return floors, False
+    extra = available - total_floor
+    total_want = sum(wants)
+    return [floor + extra * want / total_want for floor, want in zip(floors, wants)], True
+
+
 def style_tables(browser):
     """Give the tables of a rendered Markdown message a light look: a tinted header, thin lines between the rows, no grid.
 
@@ -90,7 +130,17 @@ def style_tables(browser):
         table_format = frame.format()
         table_format.setBorder(0)
         table_format.setCellSpacing(0)
-        table_format.setCellPadding(5)
+        table_format.setCellPadding(CELL_PADDING)
+        if frame.columns():
+            widths, fits = column_widths(browser, frame)
+            if fits:   # the columns share the width of the bubble and follow it when it changes
+                total = sum(widths)
+                constraints = [QTextLength(QTextLength.PercentageLength, width * 100 / total) for width in widths]
+                table_format.setWidth(QTextLength(QTextLength.PercentageLength, 100))
+            else:      # the table is wider than the bubble and scrolls sideways
+                constraints = [QTextLength(QTextLength.FixedLength, width) for width in widths]
+                table_format.setWidth(QTextLength(QTextLength.FixedLength, sum(widths)))
+            table_format.setColumnWidthConstraints(constraints)
         frame.setFormat(table_format)
         for row in range(frame.rows()):
             for column in range(frame.columns()):
@@ -140,7 +190,13 @@ class ChatWidget(QWidget):
         self.controller.error.connect(self.append_error)
         self.controller.notice.connect(self.append_notice)
         self.controller.connected.connect(lambda: self.prompt_input.setEnabled(True))
-        self.controller.connected.connect(self.show_welcome_message)
+        if self.controller.transport_type == 'ws':
+            # The greeting waits until the server has accepted the connection: a refused key shows only the error
+            self.controller.connected.connect(self.clear_chat)
+            self.controller.connected.connect(lambda: self.chat_layout.setAlignment(Qt.AlignTop))
+            self.controller.session_created.connect(lambda _session: self.show_welcome_message(clear=False))
+        else:
+            self.controller.connected.connect(self.show_welcome_message)
         self.controller.disconnected.connect(lambda: self.prompt_input.setEnabled(False))
         self.controller.disconnected.connect(self.reset_stream)
         self.controller.disconnected.connect(self.show_placeholder)
@@ -148,16 +204,18 @@ class ChatWidget(QWidget):
         self.controller.allowed_types.connect(self.on_allowed_types)
         self.controller.allowed_types_failed.connect(self.on_allowed_types_failed)
         self.controller.upload_done.connect(self.on_upload_done)
+        self.controller.upload_progress.connect(self.show_upload_progress)
+        self.controller.accept_types.connect(self.on_accept_types)
 
         # State for the in-progress assistant message
         self.assistant_msg = None
         self.assistant_text = ""
-        self.pending_response_text = "Processing your request..."
 
         # Files attached to the next message: file name -> path; names whose upload failed
         self.attachments = {}
         self.failed_attachments = {}
         self.allowed_extensions = []
+        self.expected_extensions = []   # the types the latest message of Kermit asks for; empty: any allowed type
         self.pending_prompt = ""
 
         # Whether the user was working in this chat; the prompt gets the focus back only then
@@ -203,7 +261,7 @@ class ChatWidget(QWidget):
         # Clear chat button
         self.clear_button = QToolButton()
         self.clear_button.setObjectName("clearChatButton")
-        self.clear_button.setText("Clear chat")
+        self.clear_button.setText(tr("clear_chat"))
         self.clear_button.setIcon(QIcon(os.path.join(os.path.dirname(__file__), "icons", "clear_chat.png")))
         self.clear_button.setVisible(False)
         self.clear_button.clicked.connect(self.clear_chat)
@@ -224,9 +282,15 @@ class ChatWidget(QWidget):
         self.attachments_container.setVisible(False)
         box_layout.addWidget(self.attachments_container)
 
+        self.upload_bar = QProgressBar()
+        self.upload_bar.setObjectName("uploadBar")
+        self.upload_bar.setFixedHeight(16)
+        self.upload_bar.setVisible(False)
+        box_layout.addWidget(self.upload_bar)
+
         self.prompt_input = QTextEdit()
         self.prompt_input.setObjectName("promptInput")
-        self.prompt_input.setPlaceholderText("Ask the assistant…")
+        self.prompt_input.setPlaceholderText(tr("prompt_placeholder"))
         self.prompt_input.setFrameStyle(QFrame.NoFrame)
         self.prompt_input.setFixedHeight(48)
         self.prompt_input.installEventFilter(self)
@@ -240,7 +304,7 @@ class ChatWidget(QWidget):
         self.attach_button.setObjectName("attachButton")
         self.attach_button.setIcon(plus_icon())
         self.attach_button.setIconSize(QSize(14, 14))
-        self.attach_button.setToolTip("Dateien anhängen")
+        self.attach_button.setToolTip(tr("attach_files"))
         self.attach_button.setFixedSize(24, 24)
         self.attach_button.setEnabled(False)
         self.attach_button.clicked.connect(self.pick_files)
@@ -249,7 +313,7 @@ class ChatWidget(QWidget):
         self.cancel_button = QToolButton()
         self.cancel_button.setObjectName("cancelStreamButton")
         self.cancel_button.setIcon(QgsApplication.getThemeIcon("/mActionStop.svg"))
-        self.cancel_button.setToolTip("Cancel")
+        self.cancel_button.setToolTip(tr("cancel"))
         self.cancel_button.setVisible(False)
         self.cancel_button.clicked.connect(self.cancel_stream)
         bottom_row.addWidget(self.cancel_button)
@@ -277,11 +341,10 @@ class ChatWidget(QWidget):
     def show_placeholder(self):
         """Show a placeholder image and text when not connected."""
         self.clear_layout(self.chat_layout)
-        self.chat_layout.setAlignment(Qt.AlignCenter)
+        self.chat_layout.setAlignment(Qt.AlignVCenter)
 
         container = QWidget()
         layout = QVBoxLayout(container)
-        layout.setAlignment(Qt.AlignCenter)
         layout.setSpacing(12)
 
         # Image
@@ -291,11 +354,11 @@ class ChatWidget(QWidget):
         image_label.setAlignment(Qt.AlignCenter)
 
         # Text
-        text_label = QLabel("Shaping our environment by making geodata speak")
+        text_label = QLabel(tr("tagline"))
         text_label.setAlignment(Qt.AlignCenter)
         text_label.setWordWrap(True)
 
-        subtext_label = QLabel("Connect to start chatting with GeoAI Assistant")
+        subtext_label = QLabel(tr("start_hint"))
         subtext_label.setAlignment(Qt.AlignCenter)
         subtext_label.setWordWrap(True)
 
@@ -304,9 +367,10 @@ class ChatWidget(QWidget):
         layout.addWidget(subtext_label)
         self.chat_layout.addWidget(container)
 
-    def show_welcome_message(self):
+    def show_welcome_message(self, clear=True):
         """Display a welcome message when the connection is established."""
-        self.clear_chat()
+        if clear:
+            self.clear_chat()
         self.chat_layout.setAlignment(Qt.AlignTop)
         msg = AutoHeightBrowser()
         msg.setOpenExternalLinks(False)
@@ -317,7 +381,7 @@ class ChatWidget(QWidget):
         msg.setFrameStyle(0)
         msg.document().setDocumentMargin(0)
         msg.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        msg.setPlainText("Hallo! Ich bin Ihr GeoAI-Assistent. Wie kann ich Ihnen heute helfen?")
+        msg.setPlainText(tr("greeting"))
         msg.setFixedHeight(40)
 
         self.chat_layout.addWidget(msg)
@@ -348,6 +412,7 @@ class ChatWidget(QWidget):
             return
         if self.attachments:
             self.set_sending_enabled(False)
+            self.show_upload_progress(0, len(self.attachments))
             self.failed_attachments = {}
             self.render_attachments()
             self.controller.upload_files(list(self.attachments.values()))
@@ -364,7 +429,7 @@ class ChatWidget(QWidget):
 
     def deliver_files_attached(self, names):
         """Show the attached file names as the user's message and tell Kermit the files are there."""
-        text = "Angehängt: " + ", ".join(names)
+        text = tr("attached", names=", ".join(names))
         self.add_user_message(text)
         self.start_assistant_stream()
         self.controller.send_files_attached(names)
@@ -372,6 +437,7 @@ class ChatWidget(QWidget):
 
     def on_upload_done(self, failures):
         """Send the message when all files are stored; otherwise keep it and mark the failed files."""
+        self.upload_bar.setVisible(False)
         if self.controller.transport is None:
             return  # the connection closed during the upload: the input stays off until the user connects again
         self.set_sending_enabled(True)
@@ -389,7 +455,16 @@ class ChatWidget(QWidget):
         self.failed_attachments = {os.path.basename(path): text for path, text in failures.items()}
         self.render_attachments()
         lines = "\n".join(f"{name}: {text}" for name, text in self.failed_attachments.items())
-        self.append_error(f"Die Nachricht wurde nicht gesendet. Diese Dateien konnten nicht angehängt werden:\n{lines}")
+        self.append_error(tr("upload_failed", lines=lines))
+
+    def show_upload_progress(self, done, total):
+        """Show how many of the attached files are uploaded."""
+        if self.controller.transport is None:
+            return   # the connection closed: a progress report still on its way is of no use
+        self.upload_bar.setMaximum(max(total, 1))
+        self.upload_bar.setValue(done)
+        self.upload_bar.setFormat(tr("upload_progress", done=done, total=total))
+        self.upload_bar.setVisible(True)
 
     def set_sending_enabled(self, enabled):
         """Block the input and the attach button while files are uploading."""
@@ -404,19 +479,33 @@ class ChatWidget(QWidget):
         """The server told which file types a session accepts."""
         self.allowed_extensions = [e.lower() for e in extensions]
         self.attach_button.setEnabled(bool(self.allowed_extensions))
-        self.attach_button.setToolTip("Dateien anhängen")
+        self.attach_button.setToolTip(tr("attach_files"))
+
+    def on_accept_types(self, extensions):
+        """Kermit asked for files of certain types, or for no file in particular (empty list)."""
+        self.expected_extensions = [e.lower() if e.startswith(".") else "." + e.lower() for e in extensions]
+
+    def pickable_extensions(self):
+        """The types the file dialog offers: those Kermit asks for, else every type the server accepts."""
+        expected = [e for e in self.expected_extensions if e in self.allowed_extensions]
+        return expected or self.allowed_extensions
+
+    def expected_types_apply(self):
+        """Whether the file dialog is limited to the types Kermit asks for."""
+        return any(e in self.allowed_extensions for e in self.expected_extensions)
 
     def on_allowed_types_failed(self, text):
         """The server did not tell the accepted file types: files cannot be attached."""
         self.allowed_extensions = []
         self.attach_button.setEnabled(False)
-        self.attach_button.setToolTip(f"Dateien anhängen ist nicht verfügbar: {text}")
+        self.attach_button.setToolTip(tr("attach_unavailable", reason=text))
 
     def pick_files(self):
         """Let the user choose files; a file with the name of a listed file replaces it."""
-        patterns = " ".join(f"*{e}" for e in self.allowed_extensions)
+        patterns = " ".join(f"*{e}" for e in self.pickable_extensions())
+        label = tr("file_filter_expected" if self.expected_types_apply() else "file_filter_supported", patterns=patterns)
         focus_before = self.focus_here   # the file dialog takes the focus
-        paths, _ = QFileDialog.getOpenFileNames(self, "Attach files", "", f"Supported files ({patterns})")
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("file_dialog_title"), "", label)
         self.focus_here = focus_before
         for path in paths:
             name = os.path.basename(path)
@@ -450,7 +539,7 @@ class ChatWidget(QWidget):
             remove = QToolButton()
             remove.setObjectName("removeAttachment")
             remove.setText("✕")
-            remove.setToolTip("Entfernen")
+            remove.setToolTip(tr("remove"))
             remove.setAutoRaise(True)
             remove.clicked.connect(lambda _=False, n=name: self.remove_attachment(n))
             row = QHBoxLayout(chip)
@@ -474,6 +563,8 @@ class ChatWidget(QWidget):
         self.attachments = {}
         self.failed_attachments = {}
         self.allowed_extensions = []
+        self.expected_extensions = []
+        self.upload_bar.setVisible(False)
         self.attach_button.setEnabled(False)
         self.render_attachments()
 
@@ -506,11 +597,11 @@ class ChatWidget(QWidget):
         self.assistant_msg.setReadOnly(True)
         self.assistant_msg.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
         self.assistant_msg.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.assistant_msg.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.assistant_msg.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.assistant_msg.setFrameStyle(0)
         self.assistant_msg.document().setDocumentMargin(0)
         self.assistant_msg.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        self.assistant_msg.setPlainText(self.pending_response_text)
+        self.assistant_msg.setPlainText(tr("pending"))
         self.assistant_msg.setFixedHeight(40)
         self.chat_layout.addWidget(self.assistant_msg)
         
@@ -548,7 +639,7 @@ class ChatWidget(QWidget):
         self.focus_prompt()
         if self.assistant_msg:
             # Reuse the in-progress bubble
-            self.assistant_msg.setPlainText(f"Error: {text}")
+            self.assistant_msg.setPlainText(tr("error", message=text))
             self.assistant_msg = None
             self.assistant_text = ""
         else:
@@ -561,7 +652,7 @@ class ChatWidget(QWidget):
             msg.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
             msg.setFrameStyle(0)
             msg.document().setDocumentMargin(0)
-            msg.setPlainText(f"Error: {text}")
+            msg.setPlainText(tr("error", message=text))
             msg.setFixedHeight(40)
 
             self.chat_layout.addWidget(msg)

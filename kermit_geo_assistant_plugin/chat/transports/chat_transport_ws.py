@@ -9,7 +9,7 @@ from ...network_thread import move_to_network_thread
 GAP = "\n \n\n"
 
 # The signals the worker passes on to the transport (and the transport to the controller)
-RELAYED = ("message", "finished", "error", "connection_error", "session_created", "connection_lost")
+RELAYED = ("message", "finished", "error", "connection_error", "session_created", "connection_lost", "accept_types")
 
 
 class ChatSocketWorker(QObject):
@@ -24,6 +24,7 @@ class ChatSocketWorker(QObject):
     connection_error = pyqtSignal(str)  # separate signal for connection errors
     session_created = pyqtSignal(str)   # emitted with session_id once server confirms session
     connection_lost = pyqtSignal()      # an established connection was closed by the server or the network
+    accept_types = pyqtSignal(list)     # file extensions the latest reply asks for; empty: no restriction
 
     def __init__(self):
         super().__init__()
@@ -124,6 +125,10 @@ class ChatSocketWorker(QObject):
                 self.message.emit(content + "\n")
                 self.status_shown = True
         elif msg_type == "response":
+            accept = event.get("accept") or []
+            if isinstance(accept, str):
+                accept = [accept]
+            self.accept_types.emit([e for e in accept if isinstance(e, str)])
             content = event.get("content", "")
             if content:
                 # A gap between the status lines and the reply
@@ -133,6 +138,7 @@ class ChatSocketWorker(QObject):
             self.finished.emit()
             self.finish_sending()
         elif msg_type == "error":
+            self.accept_types.emit([])
             content = event.get("content", "")
             self.status_shown = False
             self.error.emit(content)
@@ -176,6 +182,7 @@ class ChatTransportWs(QObject):
     connection_error = pyqtSignal(str)  # separate signal for connection errors
     session_created = pyqtSignal(str)   # emitted with session_id once server confirms session
     connection_lost = pyqtSignal()      # an established connection was closed by the server or the network
+    accept_types = pyqtSignal(list)     # file extensions the latest reply asks for; empty: no restriction
 
     # Requests to the worker
     _open = pyqtSignal(str)

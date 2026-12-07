@@ -75,7 +75,7 @@ class McpSocketWorker(QObject):
         """Send the initial tools/list message to backend"""
         # Guard against duplicate tools/list messages - log and ignore if already sent
         if self.tools_sent:
-            QgsMessageLog.logMessage("Tools already sent, ignoring duplicate tools/list", "GeoAI Assistant", Qgis.Warning)
+            QgsMessageLog.logMessage("Tools already sent, ignoring duplicate tools/list", "Kermit GeoAssistant", Qgis.Warning)
             return
 
         # Validate that the message is the expected tools/list request
@@ -94,7 +94,7 @@ class McpSocketWorker(QObject):
         if self.client and self.client.isValid():
             self.client.sendTextMessage(json.dumps(response))
         self.tools_sent = True
-        QgsMessageLog.logMessage("Tools catalog sent", "GeoAI Assistant")
+        QgsMessageLog.logMessage("Tools catalog sent", "Kermit GeoAssistant")
 
     def _on_message_received(self, message):
         """Process incoming message from backend"""
@@ -125,19 +125,19 @@ class McpSocketWorker(QObject):
             self.command_requested.emit(req_id, command)
 
         except json.JSONDecodeError:
-            QgsMessageLog.logMessage("Invalid JSON received from backend", "GeoAI Assistant",Qgis.Warning)
+            QgsMessageLog.logMessage("Invalid JSON received from backend", "Kermit GeoAssistant",Qgis.Warning)
 
         except Exception as e:
-            QgsMessageLog.logMessage(f"Error processing message: {str(e)}", "GeoAI Assistant", Qgis.Warning)
+            QgsMessageLog.logMessage(f"Error processing message: {str(e)}", "Kermit GeoAssistant", Qgis.Warning)
 
     def _on_connected(self):
         """Handle successful connection to backend"""
-        QgsMessageLog.logMessage(f"Connected to backend WebSocket: {self.log_url}", "GeoAI Assistant")
+        QgsMessageLog.logMessage(f"Connected to backend WebSocket: {self.log_url}", "Kermit GeoAssistant")
         self.connected.emit()
 
     def _on_disconnected(self):
         """Handle disconnection from backend"""
-        QgsMessageLog.logMessage(f"Disconnected from backend WebSocket: {self.log_url}", "GeoAI Assistant")
+        QgsMessageLog.logMessage(f"Disconnected from backend WebSocket: {self.log_url}", "Kermit GeoAssistant")
         self.tools_sent = False
         self.disconnected.emit()
 
@@ -145,7 +145,7 @@ class McpSocketWorker(QObject):
         """Handle WebSocket errors"""
         if error_msg is None:
             error_msg = self.client.errorString() if self.client else "Unknown error"
-        QgsMessageLog.logMessage(f"WebSocket error: {error_msg}", "GeoAI Assistant", Qgis.Critical)
+        QgsMessageLog.logMessage(f"WebSocket error: {error_msg}", "Kermit GeoAssistant", Qgis.Critical)
         self.error.emit(error_msg)
 
 
@@ -205,6 +205,6 @@ class McpTransportWs(QObject):
         try:
             result = self.execute_command(command)
         except Exception as e:
-            QgsMessageLog.logMessage(f"Error processing message: {str(e)}", "GeoAI Assistant", Qgis.Warning)
+            QgsMessageLog.logMessage(f"Error processing message: {str(e)}", "Kermit GeoAssistant", Qgis.Warning)
             return
         self._result.emit(req_id, result)

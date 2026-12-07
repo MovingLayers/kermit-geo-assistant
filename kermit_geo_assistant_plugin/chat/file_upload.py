@@ -46,6 +46,7 @@ class FileUploader(QThread):
     """Uploads the attached files to the session, one after the other."""
 
     done = pyqtSignal(dict)  # file path -> error message; empty when all files were stored
+    progress = pyqtSignal(int, int)  # files handled so far, files in all
 
     def __init__(self, base_url: str, api_key: str, session_id: str, paths: list, parent=None):
         super().__init__(parent)
@@ -57,7 +58,8 @@ class FileUploader(QThread):
     def run(self):
         failures = {}
         url = f"{self.base_url}/sessions/{quote(self.session_id, safe='')}/files"
-        for path in self.paths:
+        self.progress.emit(0, len(self.paths))
+        for handled, path in enumerate(self.paths, start=1):
             try:
                 with open(path, "rb") as handle:
                     response = requests.post(
@@ -70,4 +72,5 @@ class FileUploader(QThread):
                     failures[path] = error_text(response)
             except (OSError, requests.RequestException) as e:
                 failures[path] = str(e)
+            self.progress.emit(handled, len(self.paths))
         self.done.emit(failures)

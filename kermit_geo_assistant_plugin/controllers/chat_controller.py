@@ -2,6 +2,7 @@ from urllib.parse import quote
 
 from qgis.PyQt.QtCore import QObject, pyqtSignal, QSettings
 
+from ..texts import text
 from ..chat.file_upload import AllowedTypesFetcher, FileUploader
 from ..chat.transports.chat_transport_http import ChatTransportHttp
 from ..chat.transports.chat_transport_ws import ChatTransportWs
@@ -24,6 +25,8 @@ class ChatController(QObject):
     allowed_types = pyqtSignal(list)  # file extensions the server accepts; emitted after session_created
     allowed_types_failed = pyqtSignal(str)
     upload_done = pyqtSignal(dict)  # file path -> error message; empty when all files were stored
+    upload_progress = pyqtSignal(int, int)  # files handled so far, files in all
+    accept_types = pyqtSignal(list)  # file extensions the latest message of Kermit asks for; empty: any accepted type
 
     def __init__(self, transport_type: str, parent=None):
         """Initialize the controller with the specified transport type."""
@@ -46,7 +49,7 @@ class ChatController(QObject):
 
     def send_files_attached(self, names: list):
         """Called by the widget when files were attached without a text."""
-        self.conversation.append({"role": "user", "content": "Angehängt: " + ", ".join(names)})
+        self.conversation.append({"role": "user", "content": text("attached", names=", ".join(names))})
         if self.transport is not None and hasattr(self.transport, "send_files_attached"):
             self.transport.send_files_attached()
 
@@ -70,6 +73,7 @@ class ChatController(QObject):
         """Upload the files to the session; upload_done reports the failures."""
         self.upload_worker = FileUploader(self.base_url, self.api_key, self.session_id, paths, parent=self)
         self.upload_worker.done.connect(self.upload_done)
+        self.upload_worker.progress.connect(self.upload_progress)
         self.upload_worker.start()
 
     def on_session_created(self, session_id: str):
@@ -111,3 +115,4 @@ class ChatController(QObject):
             self.transport.connection_lost.connect(self.connection_lost)
             self.transport.session_created.connect(self.session_created)
             self.transport.session_created.connect(self.on_session_created)
+            self.transport.accept_types.connect(self.accept_types)
