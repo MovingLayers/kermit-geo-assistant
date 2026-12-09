@@ -1,4 +1,4 @@
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 from qgis.PyQt.QtCore import QObject, pyqtSignal, QSettings
 
@@ -99,7 +99,7 @@ class ChatController(QObject):
         self.api_key = api_key
         if self.transport_type == 'ws':
             url = url.rstrip("/").replace("http://", "ws://").replace("https://", "wss://")
-            self.transport = ChatTransportWs(url=f"{url}/chat?api_key={quote(api_key, safe='')}", parent=self)
+            self.transport = ChatTransportWs(url=f"{url}/chat", api_key=api_key, parent=self)
         else:
             self.transport = ChatTransportHttp(url, api_key, model, mcp_tools, parent=self)
         self.wire_transport()
