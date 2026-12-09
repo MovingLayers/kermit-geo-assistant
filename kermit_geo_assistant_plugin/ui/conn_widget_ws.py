@@ -1,6 +1,6 @@
 from qgis.core import *
 from qgis.gui import *
-from qgis.PyQt.QtWidgets import QVBoxLayout, QLabel, QPushButton, QLineEdit, QWidget, QSizePolicy, QFormLayout
+from qgis.PyQt.QtWidgets import QVBoxLayout, QLabel, QPushButton, QLineEdit, QWidget, QSizePolicy, QFormLayout, QCheckBox
 import time
 
 from qgis.PyQt.QtCore import QTimer
@@ -37,6 +37,7 @@ class ConnWidgetWs(QWidget):
         self.chat_controller = chat_controller
         self._pending_url = ""
         self._pending_api_key = ""
+        self._pending_save_key = False
         self._closing = False   # both connections are being closed on purpose
         self._reconnecting = False   # one automatic attempt to restore a lost connection is running
         self._attempt = 0   # counts attempts, so an old timeout does not stop a newer one
@@ -73,6 +74,10 @@ class ConnWidgetWs(QWidget):
         self.api_key_hide_action.setCheckable(True)
         self.api_key_hide_action.toggled.connect(self.set_api_key_visibility)
 
+        # Save the key in the QGIS authentication database (the user's choice, off by default)
+        self.save_key_box = QCheckBox(text_("save_key"))
+        self.save_key_box.setChecked(self.controller.saved_key_wanted)
+
         # Connect/Disconnect button
         self.button_disconnects = False   # the button closes the connection (it is up or being restored)
         self.start_button = QPushButton(text_("connect"))
@@ -85,6 +90,7 @@ class ConnWidgetWs(QWidget):
         form_layout = QFormLayout()
         form_layout.addRow("URL:", self.url_input)
         form_layout.addRow(text_("api_key_label"), self.api_key_input)
+        form_layout.addRow("", self.save_key_box)
 
         # Add all widgets to the main layout
         layout.addLayout(form_layout)
@@ -110,11 +116,17 @@ class ConnWidgetWs(QWidget):
             # server sends back the session_id via the chat WebSocket.
             self._pending_url = self.url_input.text()
             self._pending_api_key = self.api_key_input.text()
+            self._pending_save_key = self.save_key_box.isChecked()
+            if not self._pending_save_key:
+                self.controller.remember_key(self._pending_api_key, False)   # forgets a saved key
             self.chat_controller.connect(self._pending_url, self._pending_api_key)
 
     def _on_session_created(self, session_id: str):
         """Called once the chat WebSocket receives the server-assigned session_id.
-        Now connect the MCP WebSocket with the session_id so the server can link them."""
+        Now connect the MCP WebSocket with the session_id so the server can link them.
+        The server accepted the key: only now it is saved, when the user chose to."""
+        if self._pending_save_key:
+            self.controller.remember_key(self._pending_api_key, True)
         self.controller.connect(self._pending_url, self._pending_api_key, session_id)
 
     def disconnect(self):
@@ -261,3 +273,4 @@ class ConnWidgetWs(QWidget):
         self.url_input.setEnabled(enabled)
         self.api_key_input.setEnabled(enabled)
         self.api_key_hide_action.setEnabled(enabled)
+        self.save_key_box.setEnabled(enabled)

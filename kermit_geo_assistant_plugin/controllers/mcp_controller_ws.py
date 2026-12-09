@@ -1,7 +1,6 @@
-from urllib.parse import quote
-
 from qgis.PyQt.QtCore import QObject, pyqtSignal, QSettings
 
+from .. import key_store
 from ..mcp.qgis_command_handler import QgisCommandHandler
 from ..mcp.transports.mcp_transport_ws import McpTransportWs
 
@@ -27,7 +26,15 @@ class McpControllerWs(QObject):
 
     @property
     def saved_api_key(self):
-        return self.settings.value("geo_ai_assistant/kermit_api_key", "")
+        return key_store.load_key(self.settings)
+
+    @property
+    def saved_key_wanted(self):
+        return key_store.wants_saving(self.settings)
+
+    def remember_key(self, api_key: str, save: bool):
+        """Keep the API key in the QGIS authentication database when the user chose to, otherwise forget it."""
+        key_store.remember_key(self.settings, api_key, save)
 
     def connect(self, url: str, api_key: str, session_id: str = ""):
         """Establish a WebSocket connection to the MCP server on Kermit."""
@@ -38,16 +45,15 @@ class McpControllerWs(QObject):
         # Initialize the QGIS command handler
         self.qgis_command_handler = QgisCommandHandler(iface=self.iface, parent=self)
 
-        # Save the URL and API key to settings for future use
+        # Save the URL for future use
         self.settings.setValue("geo_ai_assistant/kermit_url", url)
-        self.settings.setValue("geo_ai_assistant/kermit_api_key", api_key)
 
-        # Convert the URL to a WebSocket URL and append credentials
+        # Convert the URL to a WebSocket URL; the API key travels in a header, not in the URL
         url = url.rstrip("/").replace("http://", "ws://").replace("https://", "wss://")
-        url = f"{url}/ws/mcp?api_key={quote(api_key, safe='')}&session_id={session_id}"
+        url = f"{url}/ws/mcp?session_id={session_id}"
 
         # Create the transport and pass the qgis_command_handler's execute_command method to it
-        self.transport = McpTransportWs(url=url,execute_command=self.qgis_command_handler.execute_command,parent=self)
+        self.transport = McpTransportWs(url=url, api_key=api_key, execute_command=self.qgis_command_handler.execute_command, parent=self)
 
         # Connect signals for connection status and errors
         self.transport.connected.connect(self.connected)

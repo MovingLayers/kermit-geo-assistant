@@ -24,10 +24,11 @@ class McpSocketWorker(QObject):
     error = pyqtSignal(str)
     command_requested = pyqtSignal(object, object)   # request id, command: to be run by the main thread
 
-    def __init__(self, url):
+    def __init__(self, url, api_key):
         super().__init__()
         self.url = url
-        self.log_url = url.split("?", 1)[0]  # the query holds the API key and the session id: never logged
+        self.api_key = api_key  # sent in a header, never in the URL and never logged
+        self.log_url = url.split("?", 1)[0]  # the query holds the session id: never logged
         self.client = None
         self.tools_sent = False
 
@@ -43,6 +44,7 @@ class McpSocketWorker(QObject):
         self.client.textMessageReceived.connect(self._on_message_received)
 
         request = QNetworkRequest(QUrl(self.url))
+        request.setRawHeader(b"X-API-Key", self.api_key.encode("utf-8"))
         self.client.open(request)
 
     @pyqtSlot()
@@ -166,14 +168,14 @@ class McpTransportWs(QObject):
     _stop = pyqtSignal()
     _result = pyqtSignal(object, object)
 
-    def __init__(self, url, execute_command, parent=None):
-        """Initialize the WebSocket transport with the backend URL and command execution"""
+    def __init__(self, url, api_key, execute_command, parent=None):
+        """Initialize the WebSocket transport with the backend URL, the API key and command execution"""
         super().__init__(parent)
         self.url = url
         self.execute_command = execute_command
         self.running = False
 
-        self.worker = McpSocketWorker(url)
+        self.worker = McpSocketWorker(url, api_key)
         move_to_network_thread(self.worker)
         for name in RELAYED:
             getattr(self.worker, name).connect(getattr(self, name), Qt.QueuedConnection)

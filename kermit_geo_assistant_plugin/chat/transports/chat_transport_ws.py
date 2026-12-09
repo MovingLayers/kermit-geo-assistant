@@ -1,4 +1,5 @@
 from qgis.PyQt.QtCore import QObject, Qt, pyqtSignal, pyqtSlot, QUrl
+from qgis.PyQt.QtNetwork import QNetworkRequest
 from PyQt5.QtWebSockets import QWebSocket
 import json
 
@@ -37,15 +38,17 @@ class ChatSocketWorker(QObject):
         self.cancelled = False
         self.status_shown = False   # status lines were printed in the reply that is streaming
 
-    @pyqtSlot(str)
-    def open_socket(self, url: str):
-        """Create the WebSocket in this thread, connect its signals and open it."""
+    @pyqtSlot(str, str)
+    def open_socket(self, url: str, api_key: str):
+        """Create the WebSocket in this thread, connect its signals and open it. The API key goes in a header."""
         self.ws = QWebSocket()
         self.ws.textMessageReceived.connect(self._on_message) # incoming text
         self.ws.error.connect(self._on_error) # connection errors
         self.ws.connected.connect(self._on_connected) # connection established
         self.ws.disconnected.connect(self._on_disconnected) # connection closed
-        self.ws.open(QUrl(url))
+        request = QNetworkRequest(QUrl(url))
+        request.setRawHeader(b"X-API-Key", api_key.encode("utf-8"))
+        self.ws.open(request)
 
     @pyqtSlot(object)
     def enqueue(self, request: dict):
@@ -185,12 +188,12 @@ class ChatTransportWs(QObject):
     accept_types = pyqtSignal(list)     # file extensions the latest reply asks for; empty: no restriction
 
     # Requests to the worker
-    _open = pyqtSignal(str)
+    _open = pyqtSignal(str, str)
     _enqueue = pyqtSignal(object)
     _cancel = pyqtSignal()
     _close = pyqtSignal()
 
-    def __init__(self, url: str, parent=None):
+    def __init__(self, url: str, api_key: str, parent=None):
         """Create the worker in the network thread and open the connection to the given URL."""
         super().__init__(parent)
         self.url = url
@@ -203,7 +206,7 @@ class ChatTransportWs(QObject):
         self._enqueue.connect(self.worker.enqueue, Qt.QueuedConnection)
         self._cancel.connect(self.worker.cancel, Qt.QueuedConnection)
         self._close.connect(self.worker.close, Qt.QueuedConnection)
-        self._open.emit(url)
+        self._open.emit(url, api_key)
 
     def send(self, conversation):
         """Send a conversation to the Kermit."""
