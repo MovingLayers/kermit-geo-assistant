@@ -278,6 +278,10 @@ class ChatWidget(QWidget):
         self.chat_container.setLayout(self.chat_layout)
         self.scroll_area.setWidget(self.chat_container)
         main_layout.addWidget(self.scroll_area, 1)
+        self.follow_end = False
+        bar = self.scroll_area.verticalScrollBar()
+        bar.rangeChanged.connect(self.on_scroll_range_changed)
+        bar.actionTriggered.connect(self.stop_following_end)
 
         # Clear chat button
         self.clear_button = QToolButton()
@@ -689,8 +693,22 @@ class ChatWidget(QWidget):
         self.scroll_to_bottom()
 
     def scroll_to_bottom(self):
-        """Scroll the chat to the bottom to show the latest messages."""
-        self.scroll_area.verticalScrollBar().setValue(self.scroll_area.verticalScrollBar().maximum())
+        """Scroll the chat to the bottom and stay there while the chat grows.
+
+        The scroll range grows only after the layout has run, so the chat follows the end until the user scrolls.
+        """
+        self.follow_end = True
+        bar = self.scroll_area.verticalScrollBar()
+        bar.setValue(bar.maximum())
+
+    def on_scroll_range_changed(self, minimum, maximum):
+        """Keep the end of the chat in view after the layout has grown."""
+        if self.follow_end:
+            self.scroll_area.verticalScrollBar().setValue(maximum)
+
+    def stop_following_end(self, action):
+        """The user scrolled by hand: leave the position alone until the next message."""
+        self.follow_end = False
 
     def update_clear_button_visibility(self):
         """Show the clear button if there are any messages in the chat."""
