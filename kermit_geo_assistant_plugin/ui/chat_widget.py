@@ -1,15 +1,18 @@
 import os
 import re
+from urllib.parse import unquote
 
 from qgis.core import *
 from qgis.gui import *
-from qgis.PyQt.QtCore import Qt, QEvent, QPointF, QRect, QSize, QTimer, QUrl
+from qgis.PyQt.QtCore import Qt, QEvent, QPointF, QRect, QSize, QTimer, QUrl, QUrlQuery
 from qgis.PyQt.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QWidget, QScrollArea, QSizePolicy, QTextEdit, QTextBrowser, QToolButton, QFileDialog, QFrame, QProgressBar
 from qgis.PyQt.QtGui import QIcon, QPixmap, QPainter, QPen, QColor, QFont, QDesktopServices
 
 from ..texts import text as tr
+from .exports import export_layout_pdf, save_excel
 from .flow_layout import FlowLayout
 
+ACTION_SCHEME = "kermit-action"   # links of the server that the plugin answers itself
 QWIDGETSIZE_MAX = 16777215   # Qt's value for "no maximum size"
 from qgis.PyQt.QtGui import QTextTable, QTextFrameFormat, QBrush, QTextCursor, QTextLength
 from qgis.PyQt.QtWidgets import QApplication
@@ -636,11 +639,20 @@ class ChatWidget(QWidget):
         self.update_clear_button_visibility()
 
     def on_link_clicked(self, url):
-        """Open a download link of the server in the browser; every other link does nothing."""
+        """Save the Excel download of the server, export a print layout as a PDF; every other link does nothing."""
         path = url.toString()
         base = self.controller.server_base()
+        error = ""
         if base and path.startswith("/downloads/"):
-            QDesktopServices.openUrl(QUrl(base + path))
+            file_name = unquote(path.rsplit("/", 1)[-1])
+            error = save_excel(self, base + path, file_name)
+        elif url.scheme() == ACTION_SCHEME and url.path() == "export-layout":
+            query = QUrlQuery(url)
+            name = query.queryItemValue("name", QUrl.FullyDecoded)
+            file_name = query.queryItemValue("file", QUrl.FullyDecoded) or name
+            error = export_layout_pdf(self, name, file_name)
+        if error:
+            self.append_error(error)
 
     def append_assistant_stream(self, text):
         """Append streaming text from the assistant to the current message bubble."""
